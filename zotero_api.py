@@ -1,0 +1,110 @@
+import requests
+from pathlib import Path
+from config import zotero_database, literature_directory
+from rename import generate_filename
+import shutil
+
+base_url = "http://localhost:23119/api/users/0"
+
+def get_collections():
+    response = requests.get(f"{base_url}/collections",timeout=10)
+
+    response.raise_for_status()
+
+    return response.json()
+
+def get_collection_items(collection_key):
+
+    response = requests.get(f"{base_url}/collections/{collection_key}/items/top", timeout=10)
+
+    response.raise_for_status()
+
+    return response.json()
+    """
+    for collection in response.json():
+        name = collection["data"]["name"]
+        key = collection["key"]
+        num_items = collection["meta"]["numItems"]
+
+        print(f"{name} | {key} | {num_items}")
+    """
+def get_item_children(item_key):
+    response = requests.get(f"{base_url}/items/{item_key}/children")
+
+    response.raise_for_status()
+
+    return response.json()
+
+
+def get_pdf_attachments(item_key):
+    children = get_item_children(item_key)
+
+    pdf_attachments = []
+
+    for child in children:
+        data = child["data"]
+
+        if data.get("itemType") == "attachment" and data.get("contentType") == "application/pdf":
+            pdf_attachments.append(child)
+    return pdf_attachments
+
+def get_attachment_path(attachment):
+    storage_directory = zotero_database.parent / "storage"
+    attachment_key = attachment["key"]
+    filename = attachment["data"]["filename"]
+
+    file_path = storage_directory / attachment_key / filename
+
+    return file_path
+
+def extract_paper_metadata(item):
+    data = item["data"]
+    meta = item["meta"]
+
+    creators = data.get("creators") or []
+    if creators:
+        author = creators[0].get("lastName") or creators[0].get("name") or "Unknown"
+    else:
+        author = "Unknown"
+
+    date = meta.get("parsedDate")
+    year = date[:4] if date else "Unknown"
+    title = data.get("title") or "Untitled"
+
+    return {
+        "author": author,
+        "year": year,
+        "title": title
+    }
+
+def copy_pdf(item, attachment):
+    source = get_attachment_path(attachment)
+    paper = extract_paper_metadata(item)
+    filename = generate_filename(paper)
+    destination = literature_directory / filename
+
+    if not source.is_file():
+        print(f"Source not found: {source}")
+        return
+
+    if destination.exists():
+        print(f"Already exists: {filename}")
+        return
+
+    shutil.copy2(source, destination)
+    print(f"Copied: {filename}")
+
+
+if __name__ == "__main__":
+    items = get_collection_items("EYU9MHJ9")
+
+    for item in items:
+        attachments = get_pdf_attachments(item["key"])
+
+        if not attachments:
+            print(f"No PDF attached: {item['data']['title']}")
+            continue
+
+        for attachment in attachments:
+            copy_pdf(item, attachment)
+
