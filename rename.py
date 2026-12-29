@@ -2,12 +2,17 @@
 import re
 from pathlib import Path
 
-def generate_filename(paper):
-    author = paper["author"]
-    year = paper["year"]
-    title = paper["title"]
+def clean_filename(text):
+    text = re.sub(r'[\\/:*?"<>|#\[\]^]', '', text)
+    text = re.sub(r'\s+', ' ', text)
+    text = text.strip(" .")
 
-    title = re.sub(r'[\\/:*?"<>|#\[\]^]', '', title)
+    return text
+
+def generate_filename(paper):
+    author = clean_filename(paper["author"])
+    year = clean_filename(paper["year"])
+    title = clean_filename(paper["title"])
 
     filename = f"{author} - {year} - {title}.pdf"
 
@@ -31,9 +36,15 @@ def rename_pdf(file_path, paper):
 if __name__ == "__main__":
 
     test_paper = {
-        "author": "Hassan",
+        "author": "../Hassan",
         "year": "2025",
-        "title": "Bubbleformer: Forecasting Boiling with Transformers"
+        "title": "Bubbleformer: Forecasting   Boiling with Transformers?"
     }
 
     print(generate_filename(test_paper))
+
+    assert generate_filename(test_paper) == (
+        "Hassan - 2025 - Bubbleformer Forecasting Boiling with Transformers.pdf"
+    )   
+
+    print("Test Passed!")

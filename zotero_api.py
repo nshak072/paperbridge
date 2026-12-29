@@ -29,7 +29,7 @@ def get_collection_items(collection_key):
         print(f"{name} | {key} | {num_items}")
     """
 def get_item_children(item_key):
-    response = requests.get(f"{base_url}/items/{item_key}/children")
+    response = requests.get(f"{base_url}/items/{item_key}/children", timeout=10)
 
     response.raise_for_status()
 
@@ -94,17 +94,30 @@ def copy_pdf(item, attachment):
     shutil.copy2(source, destination)
     print(f"Copied: {filename}")
 
+def get_all_items():
+    response =  requests.get(f"{base_url}/items/top", timeout=10)
 
-if __name__ == "__main__":
-    items = get_collection_items("EYU9MHJ9")
+    response.raise_for_status()
+
+    return response.json()
+
+def get_references():
+    items = get_all_items()
+    papers = {}
 
     for item in items:
-        attachments = get_pdf_attachments(item["key"])
-
-        if not attachments:
-            print(f"No PDF attached: {item['data']['title']}")
+        if item["data"]["itemType"] in ("attachment", "note", "annotation"):
             continue
+        item_key = item["key"]
+        paper = extract_paper_metadata(item)
 
-        for attachment in attachments:
-            copy_pdf(item, attachment)
+        papers[item_key] = paper
+
+    return papers
+
+if __name__ == "__main__":
+    references = get_references()
+
+    print(len(references))
+    print(references["KUZD78IK"])
 
