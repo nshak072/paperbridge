@@ -1,0 +1,8 @@
+certifi==2026.11.20
+charset-normalizer==3.5.3
+fonttools==4.69.1
+idna==3.22
+pypdf==7.4.2
+requests==2.34.2
+urllib3==2.8.1
+watchdog==7.1.1

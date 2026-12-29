@@ -1,0 +1,27 @@
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# macOS files
+.DS_Store
+
+# VS Code settings
+.vscode/
+
+# Personal configuration
+.env
+config.json
+
+# Research documents
+*.pdf
+*.sqlite
+*.sqlite-*
+
+# Log files
+*.log
