@@ -3,15 +3,15 @@ from pathlib import Path
 
 config_path = Path(__file__).resolve().parent / "config.json"
 
-with config_path.open("r", encoding="utf-8") as file:
-    config = json.load(file)
-
 if not config_path.is_file():
     raise FileNotFoundError(
         "Config file missing."
         "Copy config.example.json to config.json "
         "Update your directory paths."
     )
+
+with config_path.open("r", encoding="utf-8") as file:
+    config = json.load(file)
 
 zotero_database = Path(config["zotero_database"]).expanduser()
 
