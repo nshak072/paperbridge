@@ -3,6 +3,7 @@ from pathlib import Path
 from config import zotero_database, collection_mappings
 from rename import generate_filename
 import shutil
+from downloader import extract_arxiv_id, fetch_arxiv_pdf, save_pdf
 
 base_url = "http://localhost:23119/api/users/0"
 
@@ -77,7 +78,7 @@ def extract_paper_metadata(item):
         "title": title
     }
 
-def copy_pdf(item, attachment, destination_directory):
+def copy_pdf(item, attachment, destination_directory, dry_run=True):
     source = get_attachment_path(attachment)
     paper = extract_paper_metadata(item)
     filename = generate_filename(paper)
@@ -91,6 +92,10 @@ def copy_pdf(item, attachment, destination_directory):
         print(f"Already exists: {filename}")
         return
 
+    if dry_run:
+        print(f"Would copy: {filename}")
+        return
+    
     shutil.copy2(source, destination)
     print(f"Copied: {filename}")
 
@@ -115,18 +120,46 @@ def get_references():
 
     return papers
 
-def sync_collection(collection_key, destination_directory):
+def download_missing_pdf(item, destination_directory, dry_run=True):
+    doi = item["data"].get("DOI")
+    arxiv_id = extract_arxiv_id(doi)
+
+    if not arxiv_id:
+        print(f"No arXiv ID found: {item['data'].get('title', "Untitled")}")
+        return
+    paper = extract_paper_metadata(item)
+    filename = generate_filename(paper)
+    destination = destination_directory / filename
+
+    if destination.exists():
+        print(f"Already exists: {filename}")
+        return
+
+    if dry_run:
+        print(f"Would download: {filename}")
+        print(f"URL: https://arxiv.org/pdf/{arxiv_id}")
+        print(f"Destination: {destination}")
+        return
+
+    try:
+        pdf_content = fetch_arxiv_pdf(arxiv_id)
+        save_pdf(pdf_content, destination)
+
+    except (requests.exceptions.RequestException, ValueError, OSError) as error:
+        print(f"Download failed for {filename}: {error}")
+
+def sync_collection(collection_key, destination_directory, dry_run=True):
     items = get_collection_items(collection_key)
 
     for item in items:
         attachments = get_pdf_attachments(item["key"])
 
         if not attachments:
-            print(f"No PDF attached: {item['data'].get('title', 'Untitled')}")
+            download_missing_pdf(item, destination_directory, dry_run=dry_run)
             continue
 
         for attachment in attachments:
-            copy_pdf(item, attachment, destination_directory)
+            copy_pdf(item, attachment, destination_directory, dry_run=dry_run)
 
 
 if __name__ == "__main__":
@@ -134,5 +167,5 @@ if __name__ == "__main__":
         print(f"Syncing collection: {collection_key}")
         print(f"Destination: {destination_directory}")
 
-        sync_collection(collection_key, destination_directory)
+        sync_collection(collection_key, destination_directory, dry_run=False)
 
