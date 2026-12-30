@@ -58,6 +58,9 @@ def install_service():
 
 
 def start_service():
+    if is_service_loaded():
+        print("PaperBridge is already on.")
+        return
 
     subprocess.run(
         ["launchctl", "bootstrap", f"gui/{os.getuid()}", str(service_path)], check=True
@@ -66,7 +69,11 @@ def start_service():
     print("PaperBridge started.")
 
 
-def stop_service():
+def stop_service(*, quiet_if_stopped=False):
+    if not is_service_loaded():
+        if not quiet_if_stopped:
+            print("PaperBridge is already off.")
+        return
 
     subprocess.run(
         ["launchctl", "bootout", f"gui/{os.getuid()}/{service_name}"], check=True
@@ -108,8 +115,7 @@ def service_status():
 
 def uninstall_service():
 
-    if is_service_loaded():
-        stop_service()
+    stop_service(quiet_if_stopped=True)
 
     if service_path.is_file():
         service_path.unlink()

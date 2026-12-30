@@ -21,7 +21,8 @@ def cli(tmp_path, monkeypatch):
     launch = Mock(return_value=subprocess.CompletedProcess([], 0))
     monkeypatch.setattr(subprocess, "run", launch)
 
-    def invoke(command):
+    def invoke(command, *, loaded=True):
+        launch.return_value = subprocess.CompletedProcess([], 0 if loaded else 113)
         monkeypatch.setattr(sys, "argv", [str(SCRIPT), command])
         runpy.run_path(str(SCRIPT), run_name="__main__")
         return launch
@@ -33,9 +34,16 @@ def cli(tmp_path, monkeypatch):
     "command,action", [("start", "bootstrap"), ("stop", "bootout")]
 )
 def test_service_dispatch(cli, command, action):
-    launch = cli(command)
+    launch = cli(command, loaded=command == "stop")
+    assert [c.args[0][1] for c in launch.call_args_list] == ["print", action]
+
+
+@pytest.mark.parametrize("command,state", [("start", "on"), ("stop", "off")])
+def test_already_in_requested_state(cli, capsys, command, state):
+    launch = cli(command, loaded=state == "on")
     launch.assert_called_once()
-    assert launch.call_args.args[0][:2] == ["launchctl", action]
+    assert launch.call_args.args[0][:2] == ["launchctl", "print"]
+    assert capsys.readouterr().out.strip() == f"PaperBridge is already {state}."
 
 
 def test_install_and_uninstall(cli, tmp_path):
@@ -58,8 +66,7 @@ def test_install_and_uninstall(cli, tmp_path):
 
 def test_unloaded_status(cli, capsys):
     launch = cli("install")
-    launch.return_value = subprocess.CompletedProcess([], 113)
-    cli("status")
+    cli("status", loaded=False)
     assert "Service: Not loaded" in capsys.readouterr().out
-    cli("uninstall")
+    cli("uninstall", loaded=False)
     assert all(c.args[0][1] == "print" for c in launch.call_args_list)
