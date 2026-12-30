@@ -1,7 +1,8 @@
-from pypdf import PdfReader
-from pathlib import Path
-import unicodedata
 import re
+import unicodedata
+
+from pypdf import PdfReader
+
 
 def extract_metadata(file_path):
 
@@ -11,6 +12,7 @@ def extract_metadata(file_path):
 
     return text
 
+
 def normalize_text(text):
     text = unicodedata.normalize("NFKC", text)
     text = text.lower()
@@ -19,16 +21,18 @@ def normalize_text(text):
 
     return text
 
+
 if __name__ == "__main__":
     text = "BUBBLEFORMER: Forecasting Boiling\nwith Transformers"
 
     print(normalize_text(text))
 
+
 def match_paper(pdf_text, references):
     normalized_pdf = normalize_text(pdf_text)
     matches = []
 
-    for item_id, paper in references.items():
+    for paper in references.values():
         if not paper["title"]:
             continue
 

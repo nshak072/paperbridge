@@ -1,81 +1,79 @@
-from pathlib import Path
-from watchdog.observers import Observer
-from watchdog.events import FileSystemEventHandler
-from metadata import extract_metadata, match_paper
-from zotero_api import get_references
-from rename import rename_pdf
-from config import literature_directory
-from pypdf.errors import PyPdfError
-import requests
 import time
+from pathlib import Path
 
-#script_path = Path(__file__).resolve()
+import requests
+from pypdf.errors import PyPdfError
+from watchdog.events import FileSystemEventHandler
+from watchdog.observers import Observer
 
-#vault_path = script_path.parents[2]
+from config import literature_directory
+from logger import logger
+from metadata import extract_metadata, match_paper
+from rename import rename_pdf
+from zotero_api import get_references
 
-#literature_review = vault_path / "03 - Literature" / "Literature Reviews"
-
-#print(literature_review)
-#print(literature_review.is_dir())
-
-
-try:
-    references = get_references()
-
-    print(f"Loaded {len(references)} Zotero references.")
-
-except requests.exceptions.Timeout:
-    print("Connection Timed out.")
-    raise SystemExit(1)
-
-except requests.exceptions.ConnectionError:
-    print("Could not connect to Zotero. Make sure Zotero is Running.")
-    raise SystemExit(1)
-
-except requests.exceptions.HTTPError as error:
-    print(f"Zotero API returned an HTTP error: {error}")
-    raise SystemExit(1)
 
 class PDFHandler(FileSystemEventHandler):
+    def __init__(self, references):
+        super().__init__()
+        self.references = references
 
     def on_created(self, event):
 
         file_path = Path(event.src_path)
-        
+
         if not event.is_directory and file_path.suffix.lower() == ".pdf":
-            print(f"New PDF detected: {event.src_path}")
+            logger.info(f"New PDF detected: {event.src_path}")
 
             try:
                 pdf_text = extract_metadata(file_path)
 
-                match = match_paper(pdf_text, references)
+                match = match_paper(pdf_text, self.references)
 
                 if match:
                     rename_pdf(file_path, match)
                 else:
-                    print("No matching reference found.")
+                    logger.info("No matching reference found.")
 
             except (PyPdfError, OSError, IndexError) as error:
-                print(f"Could not process {file_path.name}: {error}")
-
-event_handler = PDFHandler()
-
-observer = Observer()
-
-observer.schedule(event_handler, str(literature_directory), recursive=False)
-
-observer.start()
-
-try:
-    while True:
-        time.sleep(1)
-except KeyboardInterrupt:
-    observer.stop()
-observer.join()
-     
-        
+                logger.error(f"Could not process {file_path.name}: {error}")
 
 
+def main():
+    try:
+        references = get_references()
+
+        logger.info(f"Loaded {len(references)} Zotero references.")
+
+    except requests.exceptions.Timeout:
+        logger.error("Zotero connection timed out.")
+        raise SystemExit(1)
+
+    except requests.exceptions.ConnectionError:
+        logger.error("Could not connect to Zotero. Make sure Zotero is running.")
+        raise SystemExit(1)
+
+    except requests.exceptions.HTTPError as error:
+        logger.error(f"Zotero API returned an HTTP error: {error}")
+        raise SystemExit(1)
+
+    event_handler = PDFHandler(references)
+
+    observer = Observer()
+
+    observer.schedule(event_handler, str(literature_directory), recursive=False)
+
+    observer.start()
+
+    try:
+        while True:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        observer.stop()
+        observer.join()
 
 
-
+if __name__ == "__main__":
+    main()
