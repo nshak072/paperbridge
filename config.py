@@ -13,13 +13,14 @@ if not config_path.is_file():
 with config_path.open("r", encoding="utf-8") as file:
     config = json.load(file)
 
+unpaywall_email = config.get("unpaywall_email")
+
 zotero_database = Path(config["zotero_database"]).expanduser()
 
 if not zotero_database.is_file():
     raise FileNotFoundError(
         f"Zotero database not found: {zotero_database}"
     )
-
 
 literature_directory = Path(config["literature_directory"]).expanduser()
 

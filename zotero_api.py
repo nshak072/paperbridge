@@ -3,7 +3,13 @@ from pathlib import Path
 from config import zotero_database, collection_mappings
 from rename import generate_filename
 import shutil
-from downloader import extract_arxiv_id, fetch_arxiv_pdf, save_pdf
+from downloader import (
+    extract_arxiv_id,
+    get_arxiv_pdf_url,
+    get_unpaywall_pdf_url,
+    fetch_pdf,
+    save_pdf
+)
 
 base_url = "http://localhost:23119/api/users/0"
 
@@ -121,12 +127,7 @@ def get_references():
     return papers
 
 def download_missing_pdf(item, destination_directory, dry_run=True):
-    doi = item["data"].get("DOI")
-    arxiv_id = extract_arxiv_id(doi)
 
-    if not arxiv_id:
-        print(f"No arXiv ID found: {item['data'].get('title', "Untitled")}")
-        return
     paper = extract_paper_metadata(item)
     filename = generate_filename(paper)
     destination = destination_directory / filename
@@ -135,14 +136,30 @@ def download_missing_pdf(item, destination_directory, dry_run=True):
         print(f"Already exists: {filename}")
         return
 
-    if dry_run:
-        print(f"Would download: {filename}")
-        print(f"URL: https://arxiv.org/pdf/{arxiv_id}")
-        print(f"Destination: {destination}")
+    doi = item["data"].get("DOI")
+
+    if not doi:
+        print(f"No DOI available: {filename}")
         return
 
+    arxiv_id = extract_arxiv_id(doi)
+
     try:
-        pdf_content = fetch_arxiv_pdf(arxiv_id)
+        if arxiv_id:
+            url = get_arxiv_pdf_url(arxiv_id)
+        else:
+            url = get_unpaywall_pdf_url(doi)
+
+        if not url:
+            print(f"No open-access PDF found: {filename}")
+            return
+
+        if dry_run:
+            print(f"Would download: {filename}")
+            print(f"URL: {url}")
+            return
+
+        pdf_content = fetch_pdf(url)
         save_pdf(pdf_content, destination)
 
     except (requests.exceptions.RequestException, ValueError, OSError) as error:
@@ -167,5 +184,5 @@ if __name__ == "__main__":
         print(f"Syncing collection: {collection_key}")
         print(f"Destination: {destination_directory}")
 
-        sync_collection(collection_key, destination_directory, dry_run=False)
+        sync_collection(collection_key, destination_directory, dry_run=True)
 
