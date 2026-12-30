@@ -1,6 +1,6 @@
 import requests
 from pathlib import Path
-from config import zotero_database, literature_directory
+from config import zotero_database, collection_mappings
 from rename import generate_filename
 import shutil
 
@@ -77,11 +77,11 @@ def extract_paper_metadata(item):
         "title": title
     }
 
-def copy_pdf(item, attachment):
+def copy_pdf(item, attachment, destination_directory):
     source = get_attachment_path(attachment)
     paper = extract_paper_metadata(item)
     filename = generate_filename(paper)
-    destination = literature_directory / filename
+    destination = destination_directory / filename
 
     if not source.is_file():
         print(f"Source not found: {source}")
@@ -115,9 +115,24 @@ def get_references():
 
     return papers
 
-if __name__ == "__main__":
-    references = get_references()
+def sync_collection(collection_key, destination_directory):
+    items = get_collection_items(collection_key)
 
-    print(len(references))
-    print(references["KUZD78IK"])
+    for item in items:
+        attachments = get_pdf_attachments(item["key"])
+
+        if not attachments:
+            print(f"No PDF attached: {item['data'].get('title', 'Untitled')}")
+            continue
+
+        for attachment in attachments:
+            copy_pdf(item, attachment, destination_directory)
+
+
+if __name__ == "__main__":
+    for collection_key, destination_directory in collection_mappings.items():
+        print(f"Syncing collection: {collection_key}")
+        print(f"Destination: {destination_directory}")
+
+        sync_collection(collection_key, destination_directory)
 

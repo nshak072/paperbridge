@@ -28,9 +28,13 @@ if not literature_directory.is_dir():
         f"Literature directory not found or invalid: {literature_directory}"
     )
 
-if __name__ == "__main__":
-    print(zotero_database)
-    print(zotero_database.is_file())
+collection_mappings = {
+    key: Path(directory).expanduser()
+    for key, directory in config["collection_mappings"].items()
+}
 
-    print(literature_directory)
-    print(literature_directory.is_dir()) 
+for key, directory in collection_mappings.items():
+    if not directory.is_dir():
+        raise NotADirectoryError(
+            f"Invalid directory for collection {key}: {directory}"
+        )

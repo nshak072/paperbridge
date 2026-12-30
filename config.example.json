@@ -1,4 +1,5 @@
 {
     "zotero_database": "~/Zotero/zotero.sqlite",
-    "literature_directory": "~/Documents/Literature Reviews"
+    "literature_directory": "~/Documents/Literature Reviews",
+    "collection_mappings": {"YOUR_COLLECTION_KEY": "~/Documents/Literature Reviews"}
 }
